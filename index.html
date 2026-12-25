@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lichen — Heterogeneous Kernel Co-Execution for Unified Multimodal Model Training</title>
+  <meta name="description" content="Lichen pairs complementary compute-bound and memory-bound GPU kernels across parallel multimodal streams into symbiotic holobionts — delivering up to 1.53× end-to-end training speedup on H100 GPUs." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=1" />
+</head>
+<body>
+  <!-- ============================== topbar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="Lichen home">
+        <svg class="mark" viewBox="0 0 64 48" aria-hidden="true">
+          <defs>
+            <linearGradient id="lgSym" x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stop-color="#14b8a6" />
+              <stop offset="1" stop-color="#d9621c" />
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="24" r="20" fill="none" stroke="#d9621c" stroke-width="2.4" stroke-dasharray="8 4" />
+          <rect x="16" y="11" width="19" height="17" rx="4" fill="#1e3a5f" />
+          <rect x="29" y="20" width="19" height="17" rx="4" fill="url(#lgSym)" />
+          <rect x="29" y="20" width="6" height="8" rx="2" fill="#fed7aa" />
+        </svg>
+        <span>LICHEN</span>
+      </a>
+      <div class="topbar-meta mono">Kernel Holobionts &middot; TeleAI &middot; Fudan University</div>
+      <nav class="nav">
+        <a class="nav-link" href="https://arxiv.org/abs/2612.10676" target="_blank" rel="noopener">Paper ↗</a>
+        <a class="btn-outline" href="https://github.com/AI-Infra-Team/Kernel-Holobiont" target="_blank" rel="noopener">Code ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============================== sticky right TOC -->
+  <aside class="toc" aria-label="On this page">
+    <p class="toc-label mono">On this page</p>
+    <ol>
+      <li><a href="#top" data-toc="top" class="active"><span>01</span>Demo</a></li>
+      <li><a href="#challenge" data-toc="challenge"><span>02</span>Challenge</a></li>
+      <li><a href="#symbiosis" data-toc="symbiosis"><span>03</span>Symbiosis</a></li>
+      <li><a href="#mechanisms" data-toc="mechanisms"><span>04</span>Mechanisms</a></li>
+      <li><a href="#showcase" data-toc="showcase"><span>05</span>In motion</a></li>
+      <li><a href="#results" data-toc="results"><span>06</span>Evidence</a></li>
+      <li><a href="#research" data-toc="research"><span>07</span>Research</a></li>
+    </ol>
+  </aside>
+
+  <main id="top">
+    <!-- ============================== hero (Evolving Infra style) -->
+    <section class="hero wrap" data-section="top">
+      <div class="hero-head reveal">
+        <p class="mono-label accent">Heterogeneous Kernel Co-Execution &middot; Unified Multimodal Training</p>
+        <h1 class="display"><em>Lichen</em>.</h1>
+        <p class="hero-sub">Pairing heterogeneous GPU kernels <span class="holo-pair" id="holoPair" aria-label="GEMM and RowOp pairing into one holobiont"><span class="holo-halo" id="holoHalo" aria-hidden="true"></span><svg class="holo-svg" viewBox="0 0 132 32" aria-hidden="true"><path id="holoLinkTop" fill="none" stroke="#d9621c" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="3 3" /><path id="holoLinkBot" fill="none" stroke="#0d9488" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="3 3" /></svg><span class="holo-node holo-host" id="holoHost">GEMM</span><span class="holo-node holo-sym" id="holoSym">RowOp</span></span> into symbiotic <mark class="cascade-hl">holobionts</mark>.</p>
+      </div>
+
+      <div class="hero-grid reveal">
+        <div class="hero-media-col">
+          <div class="media-meta">
+            <span class="media-meta-title">5 Unified Multimodal Models (4B–64B). <strong>Zero model changes.</strong></span>
+            <span class="media-meta-hw mono">8–32 H100 GPUs</span>
+          </div>
+          <figure class="media-card hero-media">
+            <div class="media-chrome top mono">
+              <span class="rec"><i class="rec-dot"></i>EXPERIMENT REPLAY</span>
+              <span>COSMOS3 &middot; UNIVIDEO &middot; QWENIMAGE</span>
+            </div>
+            <video id="heroVideo" src="media/lichen-comparison.mp4?v=4" poster="media/lichen-comparison-poster.jpg?v=2" controls playsinline preload="metadata"></video>
+            <figcaption class="media-chrome bot mono">
+              <span>Sequential &middot; NanoFlow &middot; POD-Attention &middot; HFuse</span>
+              <span class="arrow">&rarr;</span>
+              <strong class="ours">Lichen</strong>
+            </figcaption>
+          </figure>
+        </div>
+
+        <aside class="kpi-stack" aria-label="Headline benchmark metrics">
+          <p class="mono-label accent kpi-eyebrow">Efficiency, unlocked.</p>
+          <div class="kpi">
+            <div class="kpi-num">1.53<span>&times;</span></div>
+            <p class="kpi-label">Peak end-to-end<br />training speedup</p>
+            <p class="kpi-delta mono">1.26&times; mean across 5 UMMs</p>
+          </div>
+          <div class="kpi">
+            <div class="kpi-num">1.41<span>&times;</span></div>
+            <p class="kpi-label">Faster than prior<br />kernel co-execution</p>
+            <p class="kpi-delta mono">Up to 1.59&times; over HFuse</p>
+          </div>
+          <div class="kpi">
+            <div class="kpi-num">1<span> line</span></div>
+            <p class="kpi-label">Drop-in PyTorch &amp;<br />Megatron compiler</p>
+            <p class="kpi-delta mono">71–90% layer kernels paired</p>
+          </div>
+        </aside>
+      </div>
+
+      <p class="footnote reveal">Measured on up to 32 NVIDIA H100-80GB SXM GPUs (4 nodes, NVLink + 8&times;400 Gbps InfiniBand, PyTorch 2.11, CUDA 13.0, Megatron-Core) across Cosmos3 (4B, 16B, 64B), UniVideo (13B), and QwenImage (20B) — accelerating all 25 parallel layouts while porting to A100 and B300 GPUs in ~2 minutes.</p>
+
+      <div class="hero-cta reveal">
+        <div>
+          <p class="mono-label accent">Build for dual-stream architectures</p>
+          <p class="cta-line">Your multimodal streams run in parallel. <strong>Your SMs can, too.</strong></p>
+        </div>
+        <div class="btn-row">
+          <a class="btn-solid lg" href="https://github.com/AI-Infra-Team/Kernel-Holobiont" target="_blank" rel="noopener">Compiler &amp; code ↗</a>
+          <a class="btn-outline lg" href="https://arxiv.org/abs/2612.10676" target="_blank" rel="noopener">Read paper ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== challenge -->
+    <section id="challenge" class="section wrap" data-section="challenge">
+      <div class="eyebrow reveal"><span>02 / The challenge</span><span>Complementary hardware. Detrimental interference.</span></div>
+      <h2 class="h2 reveal">Why blind kernel concurrency <em>backfires</em> on modern GPUs.</h2>
+      <div class="two-col reveal">
+        <p class="lead"><span class="term" tabindex="0" role="button" data-term="umm">Unified multimodal models</span> (Cosmos3, UniVideo, QwenImage) process understanding and generation along <strong>parallel dataflows</strong> that interact only at joint-attention fusion points. Between fusion points, compute-heavy matrix projections and memory-bound row operators have zero data dependency.</p>
+        <p class="muted">A Hopper GEMM keeps tensor pipes <strong>66–93%</strong> busy while drawing only 20–31% of DRAM bandwidth at <span class="term" tabindex="0" role="button" data-term="occupancy">19–25% warp occupancy</span>; row operators (RMSNorm, RoPE, SwiGLU, AdaLN) touch 0% of tensor cores while streaming at <strong>42–66%</strong> of DRAM bandwidth. Yet existing co-execution schemes routinely degrade one or both kernels.</p>
+      </div>
+
+      <!-- Interactive & animated real-UMM parallel dataflow explorer -->
+      <div class="umm-card reveal" id="ummFlowCard">
+        <div class="dp-top">
+          <div>
+            <p class="mono-label accent">Real UMM Architecture &middot; Parallel Dataflows (&uarr;&uarr;)</p>
+            <h3 class="dp-title" id="ummTitle">Inside one dual-stream block — Cosmos3-Nano (16B MoT)</h3>
+            <p class="dp-sub" id="ummSub">36 Mixture-of-Transformers layers &middot; D = 4096 &middot; Reasoner and Generator streams run independently and synchronize only at Shared Multimodal Attention.</p>
+          </div>
+          <div class="dp-controls">
+            <div class="dp-tabs" role="tablist" aria-label="Parallel dataflow view">
+              <button type="button" class="dp-tab active" data-ufmode="0">1 &middot; Parallel streams</button>
+              <button type="button" class="dp-tab" data-ufmode="1">2 &middot; Lichen holobionts</button>
+            </div>
+            <button type="button" class="btn-sm dp-auto" id="ummAutoBtn" aria-pressed="true">Auto</button>
+          </div>
+        </div>
+
+        <div class="workload-row umm-models" role="group" aria-label="Representative UMM architecture">
+          <span class="workload-lbl">Real UMM:</span>
+          <button type="button" class="wk-pill active" data-umm="cosmos">Cosmos3-Nano &middot; 16B MoT</button>
+          <button type="button" class="wk-pill" data-umm="univideo">UniVideo &middot; 13B MMDiT</button>
+          <button type="button" class="wk-pill" data-umm="qwen">QwenImage &middot; 20B MMDiT</button>
+        </div>
+
+        <div class="dp-stage umm-stage">
+          <svg id="ummFlowSvg" viewBox="0 0 960 264" role="img" aria-label="Animated parallel dataflows in a real unified multimodal model and how Lichen pairs cross-stream operators into holobionts"></svg>
+        </div>
+
+        <div class="dp-foot">
+          <div class="dp-legend">
+            <span><i class="sw l-host"></i>Compute GEMM (Tensor Cores)</span>
+            <span><i class="sw l-sym"></i>Memory RowOp (DRAM)</span>
+            <span><i class="sw sw-sync"></i>Joint Attention (only sync point)</span>
+            <span><i class="sw l-lich"></i>Cross-stream Holobiont</span>
+          </div>
+          <span class="dp-badge mono" id="ummBadge">Cosmos3-Nano &middot; up to 1.50&times; E2E speedup</span>
+        </div>
+      </div>
+
+      <div class="cards3">
+        <article class="card reveal">
+          <div class="card-art">
+            <svg viewBox="0 0 240 132" aria-label="Parasitism under separate CUDA streams">
+              <g class="ill">
+                <rect x="18" y="20" width="204" height="36" rx="5" class="grp" />
+                <rect x="24" y="26" width="126" height="24" rx="4" class="b-host" />
+                <rect x="150" y="26" width="44" height="24" rx="4" class="idle-bar" />
+                <text x="87" y="42" class="t" fill="#fff">GEMM Wave 0–1</text>
+                <text x="172" y="42" class="t crimson">slowed</text>
+                <rect x="18" y="68" width="204" height="36" rx="5" class="grp" />
+                <rect x="132" y="74" width="62" height="24" rx="4" class="b-sym" />
+                <text x="76" y="90" class="t">waits for free SM</text>
+                <text x="163" y="90" class="t" fill="#fff">RowOp</text>
+                <text x="120" y="121" class="t crimson">tail DRAM contention (&minus;16% GEMM)</text>
+              </g>
+            </svg>
+          </div>
+          <h3>Parasitism (separate streams)</h3>
+          <p>Launching kernels on separate CUDA streams (NanoFlow) admits the row operator only during the GEMM’s tail wave, where its DRAM bursts contend with remaining GEMM tiles.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-art">
+            <svg viewBox="0 0 240 132" aria-label="Amensalism from CTA resource inflation">
+              <g class="ill">
+                <rect x="20" y="18" width="92" height="84" rx="6" class="grp" />
+                <rect x="28" y="28" width="76" height="64" rx="4" class="b-host" />
+                <text x="66" y="57" class="t" fill="#fff">Host GEMM</text>
+                <text x="66" y="73" class="t" fill="#dbeafe">168 regs</text>
+                <rect x="128" y="18" width="92" height="84" rx="6" class="idle-bar" />
+                <rect x="133" y="66" width="82" height="26" rx="4" class="b-sym" />
+                <text x="174" y="43" class="t crimson">inflated CTA</text>
+                <text x="174" y="83" class="t" fill="#fff">48/168 regs</text>
+                <text x="120" y="121" class="t crimson">RowOp occupancy collapses (40 &rarr; 12 warps)</text>
+              </g>
+            </svg>
+          </div>
+          <h3>Amensalism (naive CTA fusion)</h3>
+          <p>Fusing by <span class="term" tabindex="0" role="button" data-term="cta">CTA index</span> (POD-Attention) forces lightweight row operators to inherit the GEMM’s 168-register, 202 KiB SMEM envelope — slashing active warps from 40 to 12.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-art">
+            <svg viewBox="0 0 240 132" aria-label="Competition under static warp partitioning">
+              <g class="ill">
+                <rect x="20" y="20" width="200" height="40" rx="5" class="idle-bar" />
+                <rect x="26" y="26" width="124" height="28" rx="4" class="b-host" opacity="0.92" />
+                <text x="88" y="44" class="t" fill="#fff">GEMM (reg spill)</text>
+                <text x="185" y="44" class="t crimson">idle WG</text>
+                <rect x="20" y="68" width="200" height="34" rx="5" class="grp" />
+                <rect x="26" y="74" width="186" height="22" rx="4" class="b-sym" />
+                <text x="119" y="89" class="t" fill="#fff">RowOp fixed warps (straggler)</text>
+                <text x="120" y="121" class="t crimson">both suffer (0.81&times; &mdash; slower than serial)</text>
+              </g>
+            </svg>
+          </div>
+          <h3>Competition (static warp split)</h3>
+          <p>Capping every warp at 128 registers (HFuse) spills 232-register GEMM consumer warps to local memory while locking completed warps idle behind row-op stragglers.</p>
+        </article>
+      </div>
+
+      <div class="callout reveal">
+        <div>
+          <p class="mono-label accent">Real H100 measurement &middot; 25 end-to-end UMM configurations</p>
+          <p class="callout-text">All three static co-execution methods run <strong>slower than sequential execution</strong> in <strong>6 of 25</strong> parallel layouts.</p>
+        </div>
+        <p class="muted small">Multimodal batches swing from 1K image tokens to over 100K video tokens: warp fusion wins on compact image edits, CTA fusion wins on long video, and mixed steps flip from iteration to iteration.</p>
+      </div>
+    </section>
+
+    <!-- ============================== symbiotic holobionts (interactive) -->
+    <section id="symbiosis" class="section wrap" data-section="symbiosis">
+      <div class="eyebrow reveal"><span>03 / Symbiotic co-execution</span><span>Pair complementary kernels. Adapt every step.</span></div>
+      <h2 class="h2 reveal">Fine-grained <em>holobiont</em> orchestration.</h2>
+      <div class="two-col reveal">
+        <p class="lead">Inspired by ecological symbiosis, Lichen pairs a compute-dominant <em>host</em> kernel (GEMM) with a bandwidth-bound <em>symbiont</em> kernel (RMSNorm, RoPE, SwiGLU, AdaLN) into a first-class unit called a <strong class="term" tabindex="0" role="button" data-term="holobiont">holobiont</strong> — tuning how the pair shares registers, SMEM, warps, SMs, and L2 cache on every workload shape.</p>
+        <p class="muted">Explore real H100 kernel pairs below: switch across multimodal workload regimes and compare how each concurrency scheme shifts the pair across the ecological symbiosis map and SM hardware pipelines.</p>
+      </div>
+
+      <!-- Hidden-by-default 3-state concept micro-animation (opened from holobiont popover) -->
+      <div class="dp-card" id="granExplainer" hidden>
+        <div class="dp-top">
+          <div>
+            <p class="mono-label accent">Concept &middot; Concurrency Granularity &rarr; Symbiotic Holobiont</p>
+            <h3 class="dp-title" id="granTitle">Adaptive holobiont — spare resources &amp; dynamic warps</h3>
+            <p class="dp-sub" id="granSub">Symbiont warps turn spare registers and TMA buffers into loads-in-flight while finished GEMM warps dynamically join the symbiont queue.</p>
+          </div>
+          <div class="dp-controls">
+            <div class="dp-tabs" role="tablist" aria-label="Co-execution granularities">
+              <button type="button" class="dp-tab" data-gran="0">1 &middot; Streams</button>
+              <button type="button" class="dp-tab" data-gran="1">2 &middot; Naive fusion</button>
+              <button type="button" class="dp-tab active" data-gran="2">3 &middot; Holobiont</button>
+            </div>
+            <button type="button" class="btn-sm dp-auto" id="granAutoBtn" aria-pressed="true">Auto</button>
+            <button type="button" class="btn-sm dp-close" id="granCloseBtn" aria-label="Hide animated demo">Hide &times;</button>
+          </div>
+        </div>
+        <div class="dp-stage">
+          <svg id="granSvg" viewBox="0 0 920 190" role="img" aria-label="Visual comparison of separate streams, naive static fusion, and Lichen adaptive holobiont"></svg>
+        </div>
+        <div class="dp-foot">
+          <div class="dp-legend">
+            <span><i class="sw l-host"></i>Host GEMM</span>
+            <span><i class="sw l-sym"></i>Symbiont RowOp</span>
+            <span><i class="sw sw-slot"></i>Contention / stall</span>
+            <span class="leg-sep"></span>
+            <span class="mono small muted">Left: SM resource layout &middot; Right: pipeline completion</span>
+          </div>
+          <span class="dp-badge mono" id="granBadge">Commensal / mutual speedup &middot; 1.38&times;</span>
+        </div>
+      </div>
+
+      <!-- Main interactive symbiosis & SM pipeline simulator -->
+      <div class="demo-card reveal" id="holoDemo">
+        <div class="demo-head">
+          <div>
+            <h3 class="demo-title" id="hdTitle">Lichen Holobiont — CTA complementary schedule + register prefetch</h3>
+            <p class="demo-sub accent-text" id="hdSub">QK-RMSNorm turns inherited registers into bytes-in-flight and fills 49% of idle DRAM bandwidth with 0.1% GEMM impact.</p>
+          </div>
+          <div class="tl-metrics">
+            <div class="tl-kpi"><span class="mono-label">Speedup</span><b id="hdSpeedup">1.38&times;</b></div>
+            <div class="tl-kpi"><span class="mono-label">Pair Latency</span><b id="hdLatency">95 &micro;s</b></div>
+            <div class="tl-kpi"><span class="mono-label">Symbiosis</span><b id="hdZone">Mutualism</b></div>
+          </div>
+        </div>
+
+        <div class="workload-row" role="group" aria-label="Workload pair selector">
+          <span class="workload-lbl">Workload pair:</span>
+          <button type="button" class="wk-pill active" data-wk="qwen">QwenImage &middot; FFN-down || QK-Norm</button>
+          <button type="button" class="wk-pill" data-wk="cosmos">Cosmos3-Nano &middot; K-Proj || RoPE (Image Edit)</button>
+          <button type="button" class="wk-pill" data-wk="video">Long-Video TP8 &middot; Gate-Up || RMSNorm</button>
+        </div>
+
+        <div class="tl-controls">
+          <div class="tabs" role="tablist" aria-label="Concurrency method comparison">
+            <button type="button" class="tab" data-hmode="seq">Sequential <span class="mono" id="tabSeq">131 &micro;s</span></button>
+            <button type="button" class="tab" data-hmode="stream">Streams (NanoFlow) <span class="mono" id="tabStream">126 &micro;s</span></button>
+            <button type="button" class="tab" data-hmode="naive">Naive Fusion <span class="mono" id="tabNaive">151 &micro;s</span></button>
+            <button type="button" class="tab active" data-hmode="lichen">Lichen Holobiont <span class="mono" id="tabLichen">95 &micro;s</span></button>
+          </div>
+          <button type="button" class="btn-sm primary" id="hdReplay">Replay</button>
+        </div>
+
+        <div class="gantt-wrap">
+          <svg id="holoSvg" viewBox="0 0 960 326" role="img" aria-label="Symbiosis quadrant map and SM hardware pipeline timeline"></svg>
+        </div>
+
+        <div class="legend">
+          <span><i class="sw l-host"></i>Host GEMM (Tensor Cores)</span>
+          <span><i class="sw l-sym"></i>Symbiont RowOp (DRAM / L2)</span>
+          <span><i class="sw l-lich"></i>Lichen operating point</span>
+          <span><i class="sw l-idle"></i>Register spill / occupancy stall</span>
+          <span class="leg-sep"></span>
+          <span class="mono small muted" id="hdShapeNote">H100 SXM5 &middot; CUTLASS 4.5.2 kernel templates</span>
+        </div>
+      </div>
+
+      <!-- Drop-in 1-line compiler & 3-repo ecosystem callout -->
+      <div class="callout callout-compact reveal">
+        <div>
+          <p class="mono-label accent">Zero model changes &middot; Drop-in PyTorch &amp; Megatron-Core backend</p>
+          <p class="callout-body">Register Lichen as a <span class="term" tabindex="0" role="button" data-term="torchcompile"><code>torch.compile</code> backend</span> or attach it to Megatron-Core in one line. It automatically discovers independent <code>(GEMM, RowOp)</code> pairs across forward and backward passes, scores schedules with a GIL-free C++17 simulator, and dispatches CUDA-graph-ready kernels.</p>
+        </div>
+        <div class="callout-side">
+          <span class="mono small muted">1-line training integration:</span>
+          <code class="snippet-inline">model = torch.compile(model, backend=<span class="str">"lichen"</span>, dynamic=<span class="kw">True</span>)<br/>session = lichen.attach_megatron(model, optimizer, decider=<span class="str">"sim"</span>)</code>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== mechanisms (accordion) -->
+    <section id="mechanisms" class="section wrap" data-section="mechanisms">
+      <div class="eyebrow reveal"><span>04 / System mechanisms</span><span>Intra-SM + Inter-SM + Cross-Device.</span></div>
+      <h2 class="h2 reveal">Three hierarchical levels behind <em>Lichen</em>.</h2>
+
+      <div class="accordion-split reveal">
+        <div class="accordion" id="mechAcc">
+          <button class="acc-item open" data-idx="0" type="button">
+            <span class="acc-title">Intra-SM: Exploit, partition &amp; dynamically specialize</span><span class="acc-pm">&minus;</span>
+            <span class="acc-body">Maximizes symbiont bytes-in-flight without starving the host GEMM. Under CTA fusion, Lichen converts inherited registers and SMEM into parallel loads via lane splitting (3.99&times; at D=128), register prefetching (2.10&times; at D=512), and <span class="term" tabindex="0" role="button" data-term="tma">Hopper TMA</span> circular SMEM buffers (1.14&times; at D=3072). Under warp fusion, it trims one surplus GEMM pipeline stage for 1.26&times; symbiont gain and uses <span class="term" tabindex="0" role="button" data-term="warpspec">dynamic warp specialization</span> so finished GEMM warps drain remaining symbiont rows (3 &rarr; 11 warps, cutting straggler tail by 44%).</span>
+          </button>
+          <button class="acc-item" data-idx="1" type="button">
+            <span class="acc-title">Inter-SM: Wave scheduling &amp; L2 residence coordination</span><span class="acc-pm">+</span>
+            <span class="acc-body">Schedules host and symbiont thread blocks across SMs so the latency-bound row operator absorbs up to 49% of idle DRAM bandwidth while multistage GEMM pipelines slow by just 0.1% median. Because aggressively interleaving CTAs widens inter-CTA <span class="term" tabindex="0" role="button" data-term="phaseskew">phase skew</span> and evicts shared GEMM operand tiles from L2 (compounding extra DRAM re-reads to 1.41–1.53&times;), Lichen explicitly bounds SM role switches inside the L2 residence window.</span>
+          </button>
+          <button class="acc-item" data-idx="2" type="button">
+            <span class="acc-title">Cross-device overlap &amp; online compiler runtime</span><span class="acc-pm">+</span>
+            <span class="acc-body">Reassembles primitive FX ops into typed operators and runs pruned depth-first search to pair 71–90% of layer kernels into holobionts. Distributed TP/CP transfers are modeled as a third concurrent flow — choosing between SM-partitioned NCCL/NVLS on light steps and the SM-free <span class="term" tabindex="0" role="button" data-term="copyengine">Copy Engine</span> on heavy steps (&ge;3K tokens/GPU, 18% faster). Online Bayesian calibration refines unseen shapes while C++17 look-ahead prefetching hides 100% of decision time on host CPUs.</span>
+          </button>
+        </div>
+
+        <div class="acc-preview">
+          <!-- Pane 0: Intra-SM Storage Exploitation & Dynamic Warp Specialization -->
+          <div class="preview-pane show" data-pane="0">
+            <svg viewBox="0 0 560 364" class="mech-svg" aria-label="Intra-SM resource exploitation and dynamic warp specialization">
+              <text x="26" y="30" class="lbl">1 &middot; Turn Inherited CTA Envelope into Bytes-in-Flight</text>
+              <rect x="26" y="44" width="158" height="74" rx="7" class="box" />
+              <text x="105" y="67" class="c accent-fill">Lane Splitting</text>
+              <text x="105" y="87" class="c tiny">Narrow D=128 rows</text>
+              <text x="105" y="106" class="c tiny teal-fill">3.99&times; symbiont speed</text>
+
+              <rect x="201" y="44" width="158" height="74" rx="7" class="box" />
+              <text x="280" y="67" class="c accent-fill">Register Prefetch</text>
+              <text x="280" y="87" class="c tiny">Spare host registers</text>
+              <text x="280" y="106" class="c tiny teal-fill">2.10&times; at D=512</text>
+
+              <rect x="376" y="44" width="158" height="74" rx="7" class="box" />
+              <text x="455" y="67" class="c accent-fill">TMA Circular SMEM</text>
+              <text x="455" y="87" class="c tiny">Wide D=3072 rows</text>
+              <text x="455" y="106" class="c tiny teal-fill">1.14&times; (0 reg pressure)</text>
+
+              <line x1="26" y1="138" x2="534" y2="138" class="sep" />
+              <text x="26" y="164" class="lbl">2 &middot; Dynamic Warp Specialization (Shared Row Queue)</text>
+
+              <rect x="26" y="180" width="508" height="72" rx="8" class="box" />
+              <text x="42" y="202" class="mini blue-fill">Host Warps (8)</text>
+              <rect x="150" y="189" width="204" height="20" rx="4" fill="#3b74b8" />
+              <text x="252" y="203" class="c tiny">GEMM Tiles 0..3</text>
+              <rect x="360" y="189" width="158" height="20" rx="4" fill="#14b8a6" stroke="#fed7aa" stroke-width="1.2" />
+              <text x="439" y="203" class="c tiny">Switch &rarr; Drain RowOp</text>
+
+              <text x="42" y="234" class="mini teal-fill">Symbiont (3)</text>
+              <rect x="150" y="221" width="368" height="20" rx="4" fill="#0d9488" />
+              <text x="334" y="235" class="c tiny">Continuous Row Queue (3 &rarr; 11 active warps)</text>
+
+              <line x1="26" y1="270" x2="534" y2="270" class="sep" />
+              <text x="26" y="295" class="lbl">3 &middot; Pipeline Stage Trim (6 &rarr; 5 GEMM SMEM Stages)</text>
+              <rect x="26" y="308" width="508" height="38" rx="7" class="box accent" />
+              <text x="280" y="331" text-anchor="middle" class="mini">Frees 1 surplus SMEM stage: <tspan class="teal-fill">1.26&times; faster symbiont</tspan> &middot; <tspan class="accent-fill">0% host GEMM slowdown</tspan></text>
+            </svg>
+          </div>
+
+          <!-- Pane 1: Interactive Inter-SM Wave & L2 Residence Coordination -->
+          <div class="preview-pane" data-pane="1">
+            <div class="topo-bar">
+              <span class="topo-lbl">Inter-SM wave schedule &amp; L2 tile reuse</span>
+              <div class="topo-pills">
+                <button class="t-btn" data-l2="solo" type="button">Solo GEMM</button>
+                <button class="t-btn" data-l2="naive" type="button">Unbounded mix</button>
+                <button class="t-btn active" data-l2="lichen" type="button">Bounded skew</button>
+              </div>
+            </div>
+            <svg viewBox="0 0 560 304" id="l2Svg" class="mech-svg" aria-label="Inter-SM wave scheduling and L2 cache residence window"></svg>
+            <p class="topo-cap mono" id="l2Cap">Phase skew δ stays inside L2 residence window w — filling 49% of idle DRAM BW with just 0.1% median GEMM impact.</p>
+          </div>
+
+          <!-- Pane 2: Cross-device Copy Engine vs SM Partition & Compiler Pipeline -->
+          <div class="preview-pane" data-pane="2">
+            <svg viewBox="0 0 560 364" class="mech-svg" aria-label="Compiler pipeline and cross-device communication overlap">
+              <text x="26" y="30" class="lbl">1 &middot; Source-to-Source torch.compile Pipeline</text>
+              <rect x="26" y="46" width="152" height="54" rx="7" class="box" />
+              <text x="102" y="69" class="c">1. FX Reassembly</text>
+              <text x="102" y="87" class="c tiny">9 row classes + TE</text>
+
+              <rect x="204" y="46" width="152" height="54" rx="7" class="box accent" />
+              <text x="280" y="69" class="c accent-fill">2. Pruned DFS</text>
+              <text x="280" y="87" class="c tiny">71–90% kernels paired</text>
+
+              <rect x="382" y="46" width="152" height="54" rx="7" class="box teal" />
+              <text x="458" y="69" class="c teal-fill">3. Sim + Calibrate</text>
+              <text x="458" y="87" class="c tiny">C++17 + Bayesian EI</text>
+
+              <path d="M178 73 H204 M356 73 H382" class="flow" />
+
+              <line x1="26" y1="122" x2="534" y2="122" class="sep" />
+              <text x="26" y="148" class="lbl">2 &middot; Workload-Adaptive Communication Co-Scheduling</text>
+
+              <rect x="26" y="164" width="244" height="106" rx="8" class="box" />
+              <text x="40" y="187" class="mini blue-fill">Light step (&lt; 3K tok/GPU)</text>
+              <rect x="40" y="200" width="216" height="24" rx="4" fill="#3b74b8" />
+              <text x="148" y="216" class="c tiny">Holobiont (S &minus; k SMs)</text>
+              <rect x="40" y="232" width="174" height="22" rx="4" fill="#6366f1" />
+              <text x="127" y="247" class="c tiny">NCCL / NVLS (k SMs) &check;</text>
+
+              <rect x="290" y="164" width="244" height="106" rx="8" class="box accent" />
+              <text x="304" y="187" class="mini accent-fill">Heavy step (&ge; 3K tok/GPU)</text>
+              <rect x="304" y="200" width="216" height="24" rx="4" fill="#d9621c" />
+              <text x="412" y="216" class="c tiny">Holobiont (100% of SMs)</text>
+              <rect x="304" y="232" width="166" height="22" rx="4" fill="#0d9488" />
+              <text x="387" y="247" class="c tiny">SM-Free Copy Engine &check;</text>
+
+              <rect x="26" y="288" width="508" height="54" rx="8" class="box" />
+              <text x="280" y="311" text-anchor="middle" class="mini">Copy Engine wins by <tspan class="accent-fill">18%</tspan> on heavy holobionts &middot; adds <tspan class="teal-fill">+6.1% E2E speedup</tspan> at TP=8</text>
+              <text x="280" y="330" text-anchor="middle" class="mini">Host CPU look-ahead hides 100% of online decision latency (0 ms GPU stall)</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== video chapter showcase -->
+    <section id="showcase" class="section wrap" data-section="showcase">
+      <div class="eyebrow reveal"><span>05 / System in motion</span><span>Measured on H100 GPUs.</span></div>
+      <h2 class="h2 reveal">Lichen <em>in motion</em>.</h2>
+      <div class="showcase">
+        <article class="show-card reveal" data-seek="5.8">
+          <div class="show-media">
+            <video src="media/clip-holobiont.mp4?v=2" poster="media/clip-holobiont.jpg?v=2" autoplay muted loop playsinline></video>
+            <span class="show-play">Watch chapter &rarr;</span>
+          </div>
+          <h3>Two streams as one</h3>
+          <p>Parallel understanding and generation streams merge into co-executed holobionts — firing tensor cores and DRAM together in one pass.</p>
+        </article>
+        <article class="show-card reveal" data-seek="24.0">
+          <div class="show-media">
+            <video src="media/clip-adapt.mp4?v=4" poster="media/clip-adapt.jpg?v=4" autoplay muted loop playsinline></video>
+            <span class="show-play">Watch chapter &rarr;</span>
+          </div>
+          <h3>Adaptive granularity</h3>
+          <p>As multimodal steps shift from 14K image tokens to 103K video tokens, each holobiont switches between Warp, CTA, and Stream co-execution.</p>
+        </article>
+        <article class="show-card reveal" data-seek="34.2">
+          <div class="show-media">
+            <video src="media/clip-models.mp4?v=2" poster="media/clip-models.jpg?v=2" autoplay muted loop playsinline></video>
+            <span class="show-play">Watch chapter &rarr;</span>
+          </div>
+          <h3>5 UMMs up to 64B</h3>
+          <p>Accelerates every tested model and parallel layout from 8 to 32 H100 GPUs — up to 1.53&times; over sequential training and 1.41&times; over prior co-execution.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================== evaluation results (Evolving Infra 3-card evidence layout) -->
+    <section id="results" class="section wrap" data-section="results">
+      <div class="eyebrow reveal"><span>06 / The evidence</span><span>Measured on 8–32 H100 GPUs + A100 &amp; B300.</span></div>
+      <h2 class="h2 reveal">What changes<br /><em>in real UMM training?</em></h2>
+      <div class="two-col reveal">
+        <p class="lead">Start with end-to-end training across five unified multimodal models and AI coding-agent benchmarks. Then see how per-step granularity adapts as tasks shift, and isolate where the gains come from.</p>
+        <p class="muted">Measured on NVIDIA H100-80GB SXM nodes (8 GPUs/node via NVLink, 8&times;400 Gbps InfiniBand) integrated into Megatron-LM with matching loss curves, averaged over 50 steady-state iterations after 10 warm-up steps.</p>
+      </div>
+
+      <!-- Card 1: Whole-system benchmarks (3-tab paired annotated vertical bar charts) -->
+      <article class="ev-card reveal" id="evWhole">
+        <header class="ev-head">
+          <h3>Does the whole system help?</h3>
+          <p class="ev-answer">Faster training across all 25 UMM parallel layouts — and faster kernels than 90-minute AI coding agents.</p>
+          <p class="ev-meta mono" id="evWholeMeta">5 Unified Multimodal Models (4B–64B) &middot; 8–32 H100 GPUs &middot; Megatron-LM (cuBLAS + Transformer Engine baseline)</p>
+        </header>
+
+        <div class="ev-tabs" role="tablist" aria-label="Benchmark suite">
+          <button class="ev-tab active" data-evtab="e2e" type="button">5 UMMs end-to-end <span class="mono">4B &rarr; 64B</span></button>
+          <button class="ev-tab" data-evtab="scaling" type="button">Parallel &amp; task scale <span class="mono">TP 1&rarr;8 &middot; T2I&rarr;V2V</span></button>
+          <button class="ev-tab" data-evtab="agents" type="button">vs. AI coding agents <span class="mono">Claude &middot; Codex &middot; DeepSeek</span></button>
+        </div>
+
+        <div class="chart-pair">
+          <div class="chart-box">
+            <h4 class="chart-title" id="evTitleL">Peak end-to-end training speedup</h4>
+            <p class="chart-sub" id="evSubL">Speedup over Sequential (1.0&times;) &middot; higher is better</p>
+            <svg id="evChartL" viewBox="0 0 460 250" class="ev-svg" role="img" aria-label="Left comparison chart"></svg>
+          </div>
+          <div class="chart-box">
+            <h4 class="chart-title" id="evTitleR">Mean speedup across all 5 (TP &times; CP) layouts</h4>
+            <p class="chart-sub" id="evSubR">5 parallel configs per model &middot; higher is better</p>
+            <svg id="evChartR" viewBox="0 0 460 250" class="ev-svg" role="img" aria-label="Right comparison chart"></svg>
+          </div>
+        </div>
+
+        <div class="ev-legend" id="evWholeLegend">
+          <span><i class="sw sw-seq"></i>NanoFlow (Stream)</span>
+          <span><i class="sw sw-co"></i>Best Static Fusion (POD / HFuse)</span>
+          <span><i class="sw sw-lich"></i>Lichen</span>
+        </div>
+
+        <p class="ev-takeaway" id="evWholeTake"></p>
+
+        <details class="ev-drawer">
+          <summary>Full 25-layout end-to-end speedup matrix &amp; AI coding-agent breakdown</summary>
+          <div class="drawer-body drawer-prose">
+            <table class="tbl" id="e2eFullTable"></table>
+            <p style="margin-top:12px"><strong>Why speedups grow with <span class="term" tabindex="0" role="button" data-term="tpcp">Tensor Parallelism (TP)</span>:</strong> TP shards GEMM weight columns/rows across GPUs while leaving per-token normalization operators unsharded — naturally balancing compute-heavy hosts against memory-bound symbionts so co-execution hides a larger fraction of each layer.</p>
+            <table class="tbl" id="agentFullTable" style="margin-top:14px"></table>
+          </div>
+        </details>
+      </article>
+
+      <!-- Card 2: Dynamic 20-step workload shift replay + 3-holobiont granularity strip + stat rail -->
+      <article class="ev-card reveal" id="evShift">
+        <header class="ev-head">
+          <h3>Can it adapt as multimodal tasks shift every step?</h3>
+          <p class="ev-answer">Granularity switches 3–15 times per holobiont. Decision overhead stays at 0 ms on GPUs.</p>
+          <p class="ev-meta mono">Cosmos3 training trace &middot; Image edit (13K–22K tok) &rarr; Mixed (3K–27K tok) &rarr; Long-video edit (27K–103K tok)</p>
+        </header>
+        <p class="ev-intro">Multimodal training interleaves image and video batches whose stream token ratios swing by over 30&times; from step to step. Locking any single co-execution granularity leaves up to 35% performance on the table.</p>
+
+        <div class="replay-split">
+          <div class="replay-box">
+            <div class="rep-top">
+              <div>
+                <p class="rep-kicker mono">Token-ratio shifts &rarr; per-holobiont paradigm</p>
+                <p class="rep-sub">20 consecutive training steps replayed</p>
+              </div>
+              <button class="btn-sm" id="adaptToggle" type="button">Pause</button>
+            </div>
+
+            <div class="replay-phases">
+              <button class="rep-phase active" data-start="0" type="button">
+                <strong>Image editing</strong>
+                <span class="mono">Steps 1–6 &middot; 14K–21K</span>
+              </button>
+              <button class="rep-phase" data-start="6" type="button">
+                <strong>Mixed tasks</strong>
+                <span class="mono">Steps 7–14 &middot; 4K–26K</span>
+              </button>
+              <button class="rep-phase" data-start="14" type="button">
+                <strong>Long-video edit</strong>
+                <span class="mono">Steps 15–20 &middot; 38K–103K</span>
+              </button>
+            </div>
+            <div class="rep-track" aria-hidden="true">
+              <div class="rep-fill" id="adaptFill"></div>
+            </div>
+
+            <div class="rep-live">
+              <p class="rep-live-hdr mono" id="adaptStepLbl">STEP 8 / 20 &middot; MIXED TASKS (2.4K UND / 24.8K GEN TOK)</p>
+              <div class="cv-meters" id="adaptMeters"></div>
+            </div>
+
+            <div class="rep-strip-sec">
+              <p class="rep-live-hdr mono">Selected co-execution granularity across 20 steps (W = Warp &middot; C = CTA &middot; S = Stream)</p>
+              <div class="strip-row">
+                <div class="strip-meta">
+                  <strong>Holobiont A &middot; Gate-Up || RMSNorm</strong>
+                  <span class="mono" id="holoAMode">Current: CTA-persistent</span>
+                </div>
+                <div class="holo-strip" id="holoStripA"></div>
+              </div>
+              <div class="strip-row">
+                <div class="strip-meta">
+                  <strong>Holobiont B &middot; Q-Proj || RoPE</strong>
+                  <span class="mono" id="holoBMode">Current: CTA-persistent</span>
+                </div>
+                <div class="holo-strip" id="holoStripB"></div>
+              </div>
+              <div class="strip-row">
+                <div class="strip-meta">
+                  <strong>Holobiont C &middot; Wgrad || SwiGLU Bwd</strong>
+                  <span class="mono" id="holoCMode">Current: CTA-persistent</span>
+                </div>
+                <div class="holo-strip" id="holoStripC"></div>
+              </div>
+              <p class="rep-foot mono">Purple (W) = Warp-specialized &middot; Amber (C) = CTA-persistent &middot; Teal (S) = Separate CUDA streams.</p>
+            </div>
+          </div>
+
+          <aside class="stat-rail" aria-label="Dynamic adaptivity and portability summary">
+            <p class="rail-eyebrow mono">Online adaptivity &amp; portability</p>
+            <div class="rail-stat">
+              <div class="stat-big">1.35<span>&times;</span></div>
+              <p class="stat-desc">faster than locking any single concurrency granularity</p>
+              <p class="stat-delta mono">3–15 shifts per holobiont</p>
+            </div>
+            <div class="rail-stat">
+              <div class="stat-big">0<span> ms</span></div>
+              <p class="stat-desc">exposed GPU decision latency across 8–32 H100s</p>
+              <p class="stat-delta mono">0.09–0.28 s hidden on host CPU</p>
+            </div>
+            <div class="rail-stat">
+              <div class="stat-big">96.4<span>%</span></div>
+              <p class="stat-desc">configuration accuracy when ported to A100 &amp; B300</p>
+              <p class="stat-delta mono">~2 min offline probe + online EI</p>
+            </div>
+          </aside>
+        </div>
+
+        <details class="ev-drawer">
+          <summary>CPU look-ahead decision latency vs. GPU step time (8–32 GPUs) &amp; A100 / B300 portability</summary>
+          <div class="drawer-body">
+            <div class="box-top" style="margin-bottom:6px">
+              <div>
+                <p class="chart-title" id="portTitle">Decision latency vs. training iteration time (log scale)</p>
+                <p class="chart-sub" id="portSub" style="margin-bottom:0">Host CPU dataloader look-ahead overlaps 100% of online planning across all 15 Cosmos3 layouts</p>
+              </div>
+              <div class="mini-tabs" id="portTabs">
+                <button class="m-tab active" data-pt="overhead" type="button">CPU Overhead</button>
+                <button class="m-tab" data-pt="port" type="button">A100 &amp; B300 Port</button>
+              </div>
+            </div>
+            <svg id="portSvg" viewBox="0 0 540 230" class="data-svg drawer-svg" role="img" aria-label="Runtime decision overhead and cross-GPU portability"></svg>
+            <p class="small muted" id="portNote" style="margin:8px 0 0"></p>
+          </div>
+        </details>
+      </article>
+
+      <!-- Card 3: Attribution (Discovery coverage + Intra-SM & Cross-Device breakdown) -->
+      <article class="ev-card reveal" id="evAttr">
+        <header class="ev-head">
+          <h3>Where does the improvement come from?</h3>
+          <p class="ev-answer">71–90% layer discovery, fine-grained SM controls, and SM-free communication overlap.</p>
+          <p class="ev-meta mono">5 UMMs at TP4&times;CP2 &middot; Pruned DFS discovery coverage, intra-SM tuning &amp; cross-device collectives</p>
+        </header>
+
+        <div class="chart-pair">
+          <div class="chart-box">
+            <h4 class="chart-title">Every discovered holobiont adds monotonic speedup.</h4>
+            <p class="chart-sub">End-to-end speedup (TP4&times;CP2) vs. % of discovered holobionts co-executed</p>
+            <svg id="evCovSvg" viewBox="0 0 460 240" class="ev-svg" role="img" aria-label="Speedup versus discovered holobiont coverage"></svg>
+            <div class="ev-legend inline">
+              <span><i class="sw" style="background:#d9621c"></i>QwenImage</span>
+              <span><i class="sw" style="background:#1e3a5f"></i>Cosmos3-Edge</span>
+              <span><i class="sw" style="background:#0d9488"></i>Cosmos3-Nano</span>
+              <span><i class="sw" style="background:#7c5cc4"></i>UniVideo</span>
+              <span><i class="sw" style="background:#94a3b8"></i>Cosmos3-Super</span>
+            </div>
+            <p class="box-note">Pruned depth-first search pairs 71–90% of layer kernels; the final 25% of pairs missed by greedy matching still contribute 4.4–10.4% end-to-end speedup.</p>
+          </div>
+
+          <div class="chart-box attr-right">
+            <div>
+              <h4 class="chart-title">Fine-grained SM controls rescue naive fusion from slowdowns.</h4>
+              <p class="chart-sub">FFN-down || QK-Norm (QwenImage) &amp; TP8 comm co-scheduling &middot; higher is better</p>
+              <div class="norm-bars" id="attrNormBars"></div>
+              <p class="box-note">Naive CTA fusion runs slower than sequential (0.87&times;); complementary wave scheduling lifts it to 1.36&times; and spare-register prefetching reaches 1.38&times;.</p>
+            </div>
+            <div class="attr-callout">
+              <p>At multi-node scale, co-scheduling collectives adds another <strong class="accent-text">+6.1%</strong> end-to-end speedup at TP=8 (Cosmos3-Nano, 1.41&times; &rarr; 1.50&times;), while offloading heavy all-reduces (&ge;3K tokens/GPU) to the SM-free Copy Engine beats SM partitioning by <strong class="accent-text">18%</strong>.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============================== research band (Evolving Infra / Arachne / Fluxon style) -->
+    <section id="research" class="research-band" data-section="research">
+      <div class="wrap research-inner">
+        <div class="eyebrow reveal"><span>07 / The research</span><span>TeleAI &middot; Fudan University &middot; Apache-2.0 Open Source</span></div>
+        <div class="research-head reveal">
+          <div>
+            <h2 class="h2">Built for <em>unified multimodal</em> training.</h2>
+            <p class="paper-title">Kernel Holobionts: Exploring Heterogeneous Kernel Co-Execution for Efficient Unified Multimodal Model Training</p>
+          </div>
+          <div class="btn-row">
+            <a class="btn-solid" href="https://arxiv.org/abs/2612.10676" target="_blank" rel="noopener">Paper (arXiv) ↗</a>
+            <a class="btn-outline" href="https://github.com/AI-Infra-Team/Kernel-Holobiont" target="_blank" rel="noopener">Code ↗</a>
+          </div>
+        </div>
+        <p class="authors reveal">Peng Yu<sup>1,2,*</sup>, Yuankai Fan<sup>1,*</sup>, Junxiao Gao<sup>1</sup>, Tian Li<sup>1</sup>, Jiawei Shao<sup>1</sup>, Yin Chen<sup>1</sup></p>
+        <p class="affil reveal mono small"><sup>1</sup> Institute of Artificial Intelligence (TeleAI), China Telecom &middot; <sup>2</sup> Fudan University &middot; * Equal contribution</p>
+
+        <div class="repo-pills reveal" aria-label="Open-source three-repository ecosystem">
+          <a class="repo-card" href="https://github.com/AI-Infra-Team/Kernel-Holobiont" target="_blank" rel="noopener">
+            <div class="repo-card-top"><span>Kernel-Holobiont (lichen)</span><span>↗</span></div>
+            <p>Source-to-source <code>torch.compile</code> backend, decider, and Megatron-Core runtime.</p>
+          </a>
+          <a class="repo-card" href="https://github.com/AI-Infra-Team/lichen-kernels" target="_blank" rel="noopener">
+            <div class="repo-card-top"><span>lichen-kernels</span><span>↗</span></div>
+            <p>Open-source CUDA / CUTLASS 40-kernel SM90a bundle across 9 row operator classes.</p>
+          </a>
+          <a class="repo-card" href="https://github.com/AI-Infra-Team/lichen-sim" target="_blank" rel="noopener">
+            <div class="repo-card-top"><span>lichen-sim</span><span>↗</span></div>
+            <p>Zero-PyTorch C++17 physics-grounded intra-SM, L2 &amp; DRAM kernel-pair simulator.</p>
+          </a>
+        </div>
+
+        <div class="code-card reveal" id="bibtex">
+          <div class="code-head"><span class="mono">BibTeX &middot; Lichen / Kernel Holobionts</span><button class="btn-sm" id="copyBib" type="button">Copy</button></div>
+<pre id="bibText">@article{yu2026lichen,
+  title   = {Kernel Holobionts: Exploring Heterogeneous Kernel Co-Execution
+             for Efficient Unified Multimodal Model Training},
+  author  = {Yu, Peng and Fan, Yuankai and Gao, Junxiao and Li, Tian
+             and Shao, Jiawei and Chen, Yin},
+  journal = {arXiv preprint arXiv:2612.10676},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2612.10676}
+}</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================== footer -->
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="brand small" href="#top"><span>LICHEN</span></a>
+      <span class="muted">Symbiotic kernel co-execution for unified multimodal training.</span>
+      <a href="#top" class="back-top mono">Back to top ↑</a>
+    </div>
+  </footer>
+
+  <script src="data.js?v=1"></script>
+  <script src="main.js?v=1"></script>
+</body>
+</html>
